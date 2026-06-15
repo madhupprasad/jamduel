@@ -100,8 +100,10 @@ const workerAbort = new AbortController();
 void runWorker(transport, workerAbort.signal);
 void runWorker(transport, workerAbort.signal);
 
-http.listen(config.port, () => {
-  console.log(`jamduel server + test client on http://localhost:${config.port}`);
+// Bind on 0.0.0.0 so IPv4 clients (Android emulator via 10.0.2.2, containers)
+// reach it — not just the IPv6 loopback that a bare listen(port) settles on.
+http.listen(config.port, '0.0.0.0', () => {
+  console.log(`jamduel server + test client on http://0.0.0.0:${config.port}`);
 });
 
 process.on('SIGINT', () => {

@@ -1,0 +1,5 @@
+<resources>
+    <!-- Compose draws the real UI; this just gives a no-action-bar host that
+         exists without pulling in the Material Components library. -->
+    <style name="Theme.JamDuel" parent="android:Theme.Material.NoActionBar" />
+</resources>
