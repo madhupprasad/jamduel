@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>jamduel — test client</title>
+<style>
+  :root {
+    --bg: #15140f; --panel: #1f1e18; --line: #34322a; --text: #e9e7dc;
+    --muted: #9a978a; --hit: #3b7d3b; --present: #b8881f; --miss: #44443d;
+    --accent: #7f77dd;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 system-ui, -apple-system, sans-serif; }
+  header { padding: 14px 18px; border-bottom: 1px solid var(--line);
+    display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  header h1 { font-size: 16px; font-weight: 600; margin: 0 8px 0 0; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #888; display: inline-block; }
+  .dot.on { background: var(--hit); } .dot.off { background: #a33; }
+  main { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; padding: 18px;
+    max-width: 920px; }
+  .panel { background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; padding: 16px; }
+  .panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em;
+    color: var(--muted); margin: 0 0 12px; font-weight: 600; }
+  label { font-size: 12px; color: var(--muted); display: block; margin-bottom: 4px; }
+  input, select, button { font: inherit; }
+  input, select { background: #2a2922; color: var(--text); border: 1px solid var(--line);
+    border-radius: 7px; padding: 7px 9px; }
+  button { background: var(--accent); color: #fff; border: 0; border-radius: 7px;
+    padding: 8px 14px; cursor: pointer; }
+  button.ghost { background: #2a2922; color: var(--text); border: 1px solid var(--line); }
+  button:disabled { opacity: .4; cursor: not-allowed; }
+  .row { display: flex; gap: 8px; align-items: end; flex-wrap: wrap; margin-bottom: 12px; }
+  .grid { display: grid; grid-template-rows: repeat(6, 1fr); gap: 6px; }
+  .gline { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .tile { aspect-ratio: 1; display: flex; align-items: center; justify-content: center;
+    border: 1px solid var(--line); border-radius: 6px; font-size: 22px; font-weight: 700;
+    text-transform: uppercase; background: #232219; }
+  .tile.hit { background: var(--hit); border-color: var(--hit); }
+  .tile.present { background: var(--present); border-color: var(--present); }
+  .tile.miss { background: var(--miss); border-color: var(--miss); }
+  .status { font-size: 14px; min-height: 22px; }
+  .jam { color: var(--accent); font-weight: 600; }
+  .banner { margin-top: 12px; padding: 10px; border-radius: 8px; text-align: center;
+    font-weight: 600; display: none; }
+  .banner.win { background: #234d23; display: block; }
+  .banner.lose { background: #4d2323; display: block; }
+  .banner.draw { background: #3a3a23; display: block; }
+  .spinner { display: none; gap: 8px; align-items: center; color: var(--muted); }
+  .spinner.on { display: flex; }
+  .spinner i { width: 14px; height: 14px; border: 2px solid var(--line);
+    border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .chips button { background: #2a2922; color: var(--muted); border: 1px solid var(--line);
+    padding: 4px 9px; font-size: 12px; }
+  #log { grid-column: 1 / -1; background: #131209; border: 1px solid var(--line);
+    border-radius: 10px; padding: 12px; font: 12px/1.5 ui-monospace, monospace;
+    color: var(--muted); max-height: 200px; overflow: auto; white-space: pre-wrap; }
+  .dev { font-size: 12px; color: var(--muted); margin-top: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>jamduel</h1>
+  <span class="dot" id="conn"></span><span id="connText" class="dev">disconnected</span>
+  <div style="flex:1"></div>
+  <label style="margin:0">user
+    <input id="userId" style="width:120px" />
+  </label>
+  <label style="margin:0">jam
+    <select id="loc">
+      <option value="77.701,12.956">ORR (Marathahalli)</option>
+      <option value="77.750,12.970">Whitefield</option>
+      <option value="77.670,12.845">Electronic City</option>
+      <option value="77.680,13.100">Airport Road</option>
+      <option value="77.400,12.500">Far away (no corridor)</option>
+    </select>
+  </label>
+  <button id="find">Find a game</button>
+  <button id="resume" class="ghost">Resume</button>
+</header>
+
+<main>
+  <div class="panel">
+    <h2>You</h2>
+    <div class="status" id="status">Pick a jam and tap “Find a game”.</div>
+    <div class="spinner" id="spinner"><i></i> finding someone in your jam…</div>
+    <div class="jam" id="jam"></div>
+    <div class="grid" id="youGrid"></div>
+    <div class="row" style="margin-top:12px">
+      <input id="guess" maxlength="5" placeholder="5-letter guess" style="width:160px" disabled />
+      <button id="submit" disabled>Guess</button>
+    </div>
+    <div class="chips" id="chips"></div>
+    <div class="dev">dev: today’s word is <b id="answer">…</b></div>
+    <div class="banner" id="banner"></div>
+  </div>
+
+  <div class="panel">
+    <h2>Opponent <span id="oppName" class="dev"></span></h2>
+    <div class="dev" style="margin-bottom:12px">colours only — their letters are hidden</div>
+    <div class="grid" id="oppGrid"></div>
+  </div>
+
+  <div id="log"></div>
+</main>
+
+<script type="module">
+  // ---- mirror the server's daily-word logic so the tester can win ----
+  const ANSWERS = ['alloy','crane','plumb','ghost','wryly','flock','vexed','jumpy',
+    'brisk','mango','olive','truck','delta','pixel','zebra','quilt','frost','amber','noble','climb'];
+  function istDayKey(at = new Date()) {
+    const ist = new Date(at.getTime() + 5.5 * 3600 * 1000);
+    return `${ist.getUTCFullYear()}-${String(ist.getUTCMonth()+1).padStart(2,'0')}-${String(ist.getUTCDate()).padStart(2,'0')}`;
+  }
+  function wordForDay(day) {
+    let h = 0; for (const c of day) h = (h * 31 + c.charCodeAt(0)) | 0;
+    return ANSWERS[Math.abs(h) % ANSWERS.length];
+  }
+  const TODAY = wordForDay(istDayKey());
+  document.getElementById('answer').textContent = TODAY;
+
+  // quick-fill guesses: a couple of valid words + today's answer
+  const SAMPLE = ['crate','slate','raise','arose','trace', TODAY];
+
+  const $ = (id) => document.getElementById(id);
+  const WS_URL = location.protocol.startsWith('http') ? `ws://${location.host}` : 'ws://localhost:8080';
+  let ws = null, roomId = localStorage.getItem('jd_room') || null, active = false;
+
+  const userInput = $('userId');
+  userInput.value = localStorage.getItem('jd_user') || ('p-' + Math.random().toString(36).slice(2, 6));
+  userInput.onchange = () => localStorage.setItem('jd_user', userInput.value);
+
+  function log(dir, obj) {
+    const el = $('log');
+    el.textContent += `${dir} ${JSON.stringify(obj)}\n`;
+    el.scrollTop = el.scrollHeight;
+  }
+  function setConn(on) {
+    $('conn').className = 'dot ' + (on ? 'on' : 'off');
+    $('connText').textContent = on ? 'connected' : 'disconnected';
+  }
+  function send(msg) { msg.userId = userInput.value; ws?.send(JSON.stringify(msg)); log('→', msg); }
+
+  function connect() {
+    return new Promise((resolve) => {
+      if (ws && ws.readyState === WebSocket.OPEN) return resolve();
+      ws = new WebSocket(WS_URL);
+      ws.onopen = () => { setConn(true); resolve(); };
+      ws.onclose = () => setConn(false);
+      ws.onmessage = (e) => handle(JSON.parse(e.data));
+    });
+  }
+
+  // ---- grids ----
+  function buildGrid(el) {
+    el.innerHTML = '';
+    for (let r = 0; r < 6; r++) {
+      const row = document.createElement('div');
+      row.className = 'gline';
+      for (let c = 0; c < 5; c++) {
+        const t = document.createElement('div');
+        t.className = 'tile'; row.appendChild(t);
+      }
+      el.appendChild(row);
+    }
+  }
+  function paintRow(el, idx, marks, letters) {
+    const row = el.children[idx]; if (!row) return;
+    marks.forEach((m, i) => {
+      const t = row.children[i];
+      t.className = 'tile ' + m;
+      if (letters) t.textContent = letters[i];
+    });
+  }
+  let youRow = 0, oppRow = 0;
+  function resetBoards() {
+    buildGrid($('youGrid')); buildGrid($('oppGrid'));
+    youRow = 0; oppRow = 0;
+    $('banner').className = 'banner'; $('banner').textContent = '';
+  }
+
+  function setActive(on) {
+    active = on;
+    $('guess').disabled = !on; $('submit').disabled = !on;
+  }
+
+  // ---- server messages ----
+  function handle(msg) {
+    log('←', msg);
+    switch (msg.type) {
+      case 'searching':
+        $('spinner').className = 'spinner on';
+        $('status').textContent = 'searching…';
+        break;
+      case 'matched': {
+        $('spinner').className = 'spinner';
+        roomId = msg.roomId; localStorage.setItem('jd_room', roomId);
+        $('oppName').textContent = '· ' + msg.opponent;
+        $('jam').textContent = msg.jamLabel ? `🚦 same jam: ${msg.jamLabel}` : '(matched after widening — no jam label)';
+        $('status').textContent = 'matched! make your guess.';
+        resetBoards(); setActive(true);
+        break;
+      }
+      case 'guess':
+        if (msg.who === 'you') paintRow($('youGrid'), youRow++, msg.marks, msg.word.toUpperCase());
+        else paintRow($('oppGrid'), oppRow++, msg.marks, null);
+        break;
+      case 'result': {
+        setActive(false);
+        const me = userInput.value;
+        const b = $('banner');
+        if (msg.winner === me) { b.className = 'banner win'; b.textContent = `You won! Word was ${msg.word.toUpperCase()}`; }
+        else if (msg.winner === null) { b.className = 'banner draw'; b.textContent = `Draw. Word was ${msg.word.toUpperCase()}`; }
+        else { b.className = 'banner lose'; b.textContent = `You lost. Word was ${msg.word.toUpperCase()}`; }
+        localStorage.removeItem('jd_room');
+        break;
+      }
+      case 'state': { // resume snapshot
+        $('spinner').className = 'spinner';
+        resetBoards(); setActive(msg.state === 'active');
+        $('jam').textContent = msg.jamLabel ? `🚦 same jam: ${msg.jamLabel}` : '';
+        msg.you.forEach((g) => paintRow($('youGrid'), youRow++, g.marks, g.word.toUpperCase()));
+        msg.opponent.forEach((g) => paintRow($('oppGrid'), oppRow++, g.marks, null));
+        $('status').textContent = msg.state === 'active' ? 'resumed — your move.' : 'resumed — game over.';
+        break;
+      }
+      case 'resume_fail':
+        $('status').textContent = 'no game to resume.';
+        localStorage.removeItem('jd_room'); roomId = null;
+        break;
+      case 'error':
+        $('status').textContent = '⚠ ' + msg.message;
+        break;
+    }
+  }
+
+  // ---- controls ----
+  $('find').onclick = async () => {
+    await connect();
+    const [lng, lat] = $('loc').value.split(',').map(Number);
+    resetBoards();
+    send({ type: 'enqueue', lng, lat });
+  };
+  $('resume').onclick = async () => {
+    await connect();
+    const rid = roomId || localStorage.getItem('jd_room');
+    if (!rid) { $('status').textContent = 'no stored room to resume.'; return; }
+    send({ type: 'resume', roomId: rid });
+  };
+  $('submit').onclick = () => {
+    const w = $('guess').value.trim().toLowerCase();
+    if (w.length === 5) { send({ type: 'guess', word: w }); $('guess').value = ''; }
+  };
+  $('guess').onkeydown = (e) => { if (e.key === 'Enter') $('submit').click(); };
+
+  const chips = $('chips');
+  SAMPLE.forEach((w) => {
+    const b = document.createElement('button');
+    b.textContent = w; b.onclick = () => { $('guess').value = w; $('guess').focus(); };
+    chips.appendChild(b);
+  });
+
+  resetBoards();
+  connect();
+</script>
+</body>
+</html>
