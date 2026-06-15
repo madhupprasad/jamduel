@@ -17,6 +17,7 @@ export interface RoomSummary {
 
 // ---- Client -> server messages ----
 export type ClientMessage =
+  | { type: 'identify'; userId: string; name: string }
   | { type: 'enqueue'; userId: string; lng: number; lat: number }
   | { type: 'ping'; userId: string; lng: number; lat: number }
   | { type: 'cancel'; userId: string }

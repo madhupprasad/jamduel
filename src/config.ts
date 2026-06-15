@@ -6,7 +6,7 @@ function num(name: string, fallback: number): number {
 }
 
 export const config = {
-  port: num('PORT', 8080),
+  port: num('PORT', 8787),
   redisUrl: process.env.REDIS_URL ?? 'redis://localhost:6379',
   databaseUrl:
     process.env.DATABASE_URL ??

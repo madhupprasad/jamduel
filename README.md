@@ -28,14 +28,14 @@ npm install
 npm run migrate               # create the users table
 npm run simulate              # two players duel end-to-end, prints boards
 npm test                      # wordle scoring + matchmaker concurrency
-npm run dev                   # the WebSocket server on :8080
+npm run dev                   # the WebSocket server on :8787
 ```
 
 `npm run test:unit` runs just the pure Wordle-scoring tests (no Docker needed).
 
 ## Browser test client
 
-`npm run dev` also serves a test client at <http://localhost:8080>. Open it in
+`npm run dev` also serves a test client at <http://localhost:8787>. Open it in
 **two tabs** to play both sides of a duel:
 
 1. In each tab pick the same jam (e.g. both "ORR") and tap **Find a game**.

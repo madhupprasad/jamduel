@@ -77,6 +77,10 @@ const CORRIDORS: { key: string; label: string; box: [number, number, number, num
   { key: 'airport', label: 'Airport Road', box: [77.63, 13.05, 77.72, 13.20] },
 ];
 
+export function corridorLabel(key: string): string | null {
+  return CORRIDORS.find((c) => c.key === key)?.label ?? null;
+}
+
 export function corridorFor(point: LngLat): { key: string; label: string } | null {
   for (const c of CORRIDORS) {
     const [minLng, minLat, maxLng, maxLat] = c.box;

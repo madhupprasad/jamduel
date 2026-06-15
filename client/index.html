@@ -127,7 +127,7 @@
   const SAMPLE = ['crate','slate','raise','arose','trace', TODAY];
 
   const $ = (id) => document.getElementById(id);
-  const WS_URL = location.protocol.startsWith('http') ? `ws://${location.host}` : 'ws://localhost:8080';
+  const WS_URL = location.protocol.startsWith('http') ? `ws://${location.host}` : 'ws://localhost:8787';
   let ws = null, roomId = localStorage.getItem('jd_room') || null, active = false;
 
   const userInput = $('userId');

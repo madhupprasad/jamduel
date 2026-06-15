@@ -91,6 +91,29 @@ export async function getBoard(key: string, viewer: string, limit = 10): Promise
   };
 }
 
+// Persist a player's chosen display name (shown on leaderboards). Called when
+// the client identifies itself on connect.
+export async function setDisplayName(userId: string, name: string): Promise<void> {
+  await pool.query(
+    `INSERT INTO users (id, display_name) VALUES ($1, $2)
+     ON CONFLICT (id) DO UPDATE SET display_name = EXCLUDED.display_name`,
+    [userId, name.slice(0, 24)],
+  );
+}
+
+// Look up display names for a set of ids; falls back to a short id slug.
+export async function namesFor(userIds: string[]): Promise<Record<string, string>> {
+  const out: Record<string, string> = {};
+  for (const id of userIds) out[id] = id.slice(0, 6);
+  if (userIds.length === 0) return out;
+  const r = await pool.query<{ id: string; display_name: string | null }>(
+    'SELECT id, display_name FROM users WHERE id = ANY($1)',
+    [userIds],
+  );
+  for (const row of r.rows) if (row.display_name) out[row.id] = row.display_name;
+  return out;
+}
+
 // Standard Elo (K=32), applied only on decisive games. Durable in Postgres,
 // mirrored to a Redis ZSET for cheap ranked reads.
 export async function applyElo(winnerId: string, loserId: string): Promise<void> {

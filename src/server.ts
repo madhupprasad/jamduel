@@ -2,8 +2,12 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
+import { networkInterfaces } from 'node:os';
 import { WebSocketServer, WebSocket } from 'ws';
 import { config } from './config.js';
+import { getBoard, namesFor, setDisplayName, type BoardView } from './leaderboard.js';
+import { corridorLabel } from './geo.js';
+import { istDayKey } from './time.js';
 import type { ClientMessage, ServerMessage } from './types.js';
 import { ping } from './geo.js';
 import { enqueue, cancel, runWorker } from './matchmaker.js';
@@ -34,17 +38,47 @@ async function sendPush(_userId: string, _msg: ServerMessage): Promise<void> {
 
 // Serve the browser test client at GET / so it shares the WebSocket origin.
 const clientFile = join(dirname(fileURLToPath(import.meta.url)), '..', 'client', 'index.html');
+
+// Attach display names to a board so clients can show people, not raw ids.
+async function namedBoard(board: BoardView) {
+  const ids = [...board.top.map((r) => r.userId)];
+  const names = await namesFor(ids);
+  return {
+    top: board.top.map((r) => ({ name: names[r.userId] ?? r.userId.slice(0, 6), score: r.score })),
+    you: board.you,
+  };
+}
+
 const http = createServer(async (req, res) => {
-  if (req.url === '/' || req.url === '/index.html') {
+  const url = new URL(req.url ?? '/', 'http://localhost');
+  if (url.pathname === '/' || url.pathname === '/index.html') {
     try {
       const html = await readFile(clientFile);
       res.writeHead(200, { 'content-type': 'text/html' }).end(html);
     } catch {
       res.writeHead(500).end('client not found');
     }
-  } else {
-    res.writeHead(404).end();
+    return;
   }
+  // Leaderboard read API for the native clients.
+  // GET /boards?user=<id>&corridor=<key>  -> { dayKey, daily, jam }
+  if (url.pathname === '/boards') {
+    const user = url.searchParams.get('user') ?? '';
+    const corridor = url.searchParams.get('corridor');
+    const day = url.searchParams.get('day') ?? istDayKey();
+    const daily = await namedBoard(await getBoard(`lb:daily:${day}`, user));
+    const jam = corridor
+      ? {
+          corridor,
+          label: corridorLabel(corridor),
+          board: await namedBoard(await getBoard(`lb:jam:${corridor}:${day}`, user)),
+        }
+      : null;
+    res.writeHead(200, { 'content-type': 'application/json', 'access-control-allow-origin': '*' });
+    res.end(JSON.stringify({ dayKey: day, daily, jam }));
+    return;
+  }
+  res.writeHead(404).end();
 });
 
 const wss = new WebSocketServer({ server: http });
@@ -64,6 +98,9 @@ wss.on('connection', (ws) => {
     sockets.set(msg.userId, ws);
 
     switch (msg.type) {
+      case 'identify':
+        await setDisplayName(msg.userId, msg.name);
+        break;
       case 'enqueue':
         await ping(msg.userId, msg.lng, msg.lat);
         await enqueue(msg.userId);
@@ -102,8 +139,22 @@ void runWorker(transport, workerAbort.signal);
 
 // Bind on 0.0.0.0 so IPv4 clients (Android emulator via 10.0.2.2, containers)
 // reach it — not just the IPv6 loopback that a bare listen(port) settles on.
+function lanAddress(): string | null {
+  for (const iface of Object.values(networkInterfaces())) {
+    for (const net of iface ?? []) {
+      if (net.family === 'IPv4' && !net.internal) return net.address;
+    }
+  }
+  return null;
+}
+
 http.listen(config.port, '0.0.0.0', () => {
+  const lan = lanAddress();
   console.log(`jamduel server + test client on http://0.0.0.0:${config.port}`);
+  if (lan) {
+    console.log(`  phones on the same WiFi -> ws://${lan}:${config.port}`);
+    console.log(`  browser test client     -> http://${lan}:${config.port}`);
+  }
 });
 
 process.on('SIGINT', () => {

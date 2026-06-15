@@ -10,6 +10,7 @@ val Hit = Color(0xFF3B7D3B)
 val Present = Color(0xFFB8881F)
 val Miss = Color(0xFF44443D)
 val Accent = Color(0xFF7F77DD)
+val Muted = Color(0xFF9A978A)
 
 private val Scheme = darkColorScheme(
     primary = Accent,

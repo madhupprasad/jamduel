@@ -25,6 +25,7 @@ sealed interface ServerEvent {
         val opponent: String,
         val roomId: String,
         val jamLabel: String?,
+        val corridor: String?,
         val dayKey: String,
     ) : ServerEvent
 
@@ -53,6 +54,7 @@ fun parseEvent(text: String): ServerEvent? {
             opponent = o.optString("opponent"),
             roomId = o.getString("roomId"),
             jamLabel = o.optStringOrNull("jamLabel"),
+            corridor = o.optStringOrNull("corridor"),
             dayKey = o.optString("dayKey"),
         )
         "guess" -> when (o.getString("who")) {

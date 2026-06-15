@@ -9,20 +9,23 @@ import org.json.JSONObject
 
 /**
  * Thin WebSocket client for the jamduel server. Every outgoing message carries
- * the userId, matching the server's expectation. Incoming frames are parsed
- * into [ServerEvent]s and handed to [onEvent] (called on an OkHttp thread).
+ * the userId. Incoming frames are parsed into [ServerEvent]s and handed to
+ * [onEvent] (called on an OkHttp thread). [onClosed] reports drops; the caller
+ * decides whether to reconnect (intentional = true means we asked to close).
  */
 class JamClient(
     private val url: String,
     private val userId: String,
     private val onEvent: (ServerEvent) -> Unit,
-    private val onClosed: () -> Unit = {},
+    private val onClosed: (intentional: Boolean) -> Unit = {},
 ) {
     private val client = OkHttpClient()
     private var ws: WebSocket? = null
+    private var closing = false
 
     fun connect() {
         if (ws != null) return
+        closing = false
         ws = client.newWebSocket(
             Request.Builder().url(url).build(),
             object : WebSocketListener() {
@@ -32,16 +35,20 @@ class JamClient(
 
                 override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                     ws = null
-                    onEvent(ServerEvent.Err(t.message ?: "connection failed"))
-                    onClosed()
+                    if (!closing) onEvent(ServerEvent.Err(t.message ?: "connection lost"))
+                    onClosed(closing)
                 }
 
                 override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                     ws = null
-                    onClosed()
+                    onClosed(closing)
                 }
             },
         )
+    }
+
+    fun identify(name: String) = send {
+        put("type", "identify"); put("name", name)
     }
 
     fun enqueue(lng: Double, lat: Double) = send {
@@ -56,9 +63,8 @@ class JamClient(
         put("type", "resume"); put("roomId", roomId)
     }
 
-    fun cancel() = send { put("type", "cancel") }
-
     fun close() {
+        closing = true
         ws?.close(1000, null)
         ws = null
     }
